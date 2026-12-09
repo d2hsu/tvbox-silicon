@@ -23,6 +23,14 @@ extension QQMusicCatalog: MusicCollectionSource {
             }
             return tracks
         case .playlist:
+            if collection.collectionID == Self.likedSongsID {
+                guard let account = await MusicAccountStore.shared.account(for: .qq) else { throw MusicProviderError.authRequired }
+                let json = try await call(module: "music.srfDissInfo.DissInfo", method: "CgiGetDiss", param: [
+                    "disstid": 0, "dirid": 201, "userinfo": true, "tag": true, "orderlist": true, "optype": 0,
+                    "enc_host_uin": account.extra["encryptUin"] ?? account.userID, "song_begin": 0, "song_num": MusicCollections.trackLimit, "onlysonglist": 1,
+                ])
+                return Self.parsePlaylist(json)
+            }
             let json = try await call(module: "music.srfDissInfo.aiDissInfo", method: "uniform_get_Dissinfo", param: [
                 "disstid": Int(collection.collectionID) ?? 0, "userinfo": 1, "tag": 1, "is_pc": 1, "orderlist": 1,
                 "song_begin": 0, "song_num": MusicCollections.trackLimit, "onlysonglist": 0,
@@ -35,7 +43,14 @@ extension QQMusicCatalog: MusicCollectionSource {
     /// calls with its uin and cookies, which its private playlists require.
     func call(module: String, method: String, param: [String: Any]) async throws -> JSONValue {
         let account = await MusicAccountStore.shared.account(for: .qq)
-        let body: [String: Any] = ["comm": ["ct": 11, "cv": "1003006", "uin": account?.userID ?? "0"], "req": ["module": module, "method": method, "param": param]]
+        var comm: [String: Any] = ["ct": 11, "cv": "1003006", "uin": account?.userID ?? "0"]
+        if let account {
+            let key = account.cookies["qqmusic_key"] ?? account.cookies["qm_keyst"] ?? ""
+            comm["g_tk"] = Self.gtk(account)
+            comm["g_tk_new_20200303"] = Self.gtk(account)
+            comm["authst"] = key
+        }
+        let body: [String: Any] = ["comm": comm, "req": ["module": module, "method": method, "param": param]]
         var headers = ["Referer": "https://y.qq.com/", "Content-Type": "application/json"]
         if let cookie = account?.cookieHeader { headers["Cookie"] = cookie }
         var request = MusicHTTP.request(URL(string: "https://u.y.qq.com/cgi-bin/musicu.fcg")!, timeout: Self.timeout,
@@ -81,6 +96,10 @@ extension QQMusicCatalog: MusicCollectionSource {
     static func parsePlaylist(_ json: JSONValue) -> [MusicTrack] {
         (json[path: "req", "data", "songlist"]?.array ?? []).compactMap(track)
     }
+
+    /// The local ID of the signed-in account's liked-songs directory. QQ's own dirid 201 is a
+    /// directory rather than a playlist ID, so the pseudo ID never collides with a real one.
+    static let likedSongsID = "-201"
 
     /// The playlist a `uniform_get_Dissinfo` answer describes, for importing one by its link. nil when
     /// the ID names nothing: QQ answers code 0 with an empty shell for some deleted or private lists.

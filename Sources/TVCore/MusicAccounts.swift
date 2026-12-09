@@ -11,8 +11,21 @@ public struct MusicAccount: Codable, Sendable, Equatable {
     public var avatar: URL?
     /// Cookie names and values, exactly as the login harvested them.
     public var cookies: [String: String]
-    public init(platform: MusicPlatform, userID: String, nickname: String, avatar: URL? = nil, cookies: [String: String]) {
-        self.platform = platform; self.userID = userID; self.nickname = nickname; self.avatar = avatar; self.cookies = cookies
+    /// Login answers which are not cookies. QQ's encrypted uin is one: playlist requests send it
+    /// as a parameter, and sending it back as a cookie would only muddy the session.
+    public var extra: [String: String]
+    public init(platform: MusicPlatform, userID: String, nickname: String, avatar: URL? = nil, cookies: [String: String], extra: [String: String] = [:]) {
+        self.platform = platform; self.userID = userID; self.nickname = nickname; self.avatar = avatar; self.cookies = cookies; self.extra = extra
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        platform = try container.decode(MusicPlatform.self, forKey: .platform)
+        userID = try container.decode(String.self, forKey: .userID)
+        nickname = try container.decode(String.self, forKey: .nickname)
+        avatar = try container.decodeIfPresent(URL.self, forKey: .avatar)
+        cookies = try container.decode([String: String].self, forKey: .cookies)
+        extra = try container.decodeIfPresent([String: String].self, forKey: .extra) ?? [:]
     }
 
     /// The cookies as one header value.
@@ -53,16 +66,24 @@ public struct MusicAccount: Codable, Sendable, Equatable {
         persist()
     }
 
+    /// Saves renewed cookies without bumping the shelf revision: the account is the same one, so
+    /// there is nothing to reload. A sign-out or newer sign-in since the refresh started wins.
+    func updateCredentials(_ account: MusicAccount, replacing previous: MusicAccount) {
+        guard account != previous, accounts[account.platform] == previous else { return }
+        accounts[account.platform] = account
+        persist(notify: false)
+    }
+
     /// Marks the platform's cookies refused; the shelf offers signing in again.
     public func markExpired(_ platform: MusicPlatform) {
-        expired.insert(platform)
+        guard expired.insert(platform).inserted else { return }
         revision += 1
     }
 
-    private func persist() {
+    private func persist(notify: Bool = true) {
         let keyed = Dictionary(uniqueKeysWithValues: accounts.map { ($0.key.rawValue, $0.value) })
         try? Self.vault.write(JSONEncoder().encode(keyed))
-        revision += 1
+        if notify { revision += 1 }
     }
 }
 
@@ -91,4 +112,75 @@ public struct MusicQRCode: Sendable {
 public protocol MusicQRLoginFlow: Sendable {
     func start() async throws -> MusicQRCode
     func poll() async throws -> MusicQRState
+}
+
+/// A signed-in platform's own playlists, cached for the Music page. A failed refresh keeps the last
+/// answer: a train ride should not empty the shelf, and signing out clears it through `load()`.
+@MainActor @Observable public final class MusicAccountLibrary {
+    public static let shared = MusicAccountLibrary()
+
+    public private(set) var playlists: [MusicPlatform: [MusicCollection]] = [:]
+    public private(set) var loading: Set<MusicPlatform> = []
+    private var loadedRevision = -1
+
+    private init() {}
+
+    /// Refreshes the shelves when the accounts changed. NetEase and QQ are fetched together; one
+    /// platform's failure never costs the other's shelf.
+    public func load() async {
+        let store = MusicAccountStore.shared
+        let revision = store.revision
+        guard revision != loadedRevision else { return }
+        loadedRevision = revision
+        let accounts = store.accounts.filter { !store.expired.contains($0.key) }
+        for platform in MusicPlatform.musicAccounts where accounts[platform] == nil {
+            playlists.removeValue(forKey: platform)
+        }
+        loading = Set(accounts.keys.filter { MusicPlatform.musicAccounts.contains($0) })
+        let answers = await withTaskGroup(of: (MusicPlatform, [MusicCollection]?, MusicProviderError?).self) { group in
+            for (platform, account) in accounts where MusicPlatform.musicAccounts.contains(platform) {
+                group.addTask {
+                    var effective = account
+                    if platform == .netease {
+                        effective = await NeteaseMusicCatalog.refreshLogin(account: account)
+                        await store.updateCredentials(effective, replacing: account)
+                    }
+                    do {
+                        switch platform {
+                        case .netease: return (platform, try await NeteaseMusicCatalog.userPlaylists(account: effective), nil)
+                        case .qq: return (platform, try await QQMusicCatalog.userPlaylists(account: effective), nil)
+                        default: return (platform, [], nil)
+                        }
+                    } catch {
+                        return (platform, nil, MusicProviderError(error))
+                    }
+                }
+            }
+            var answers: [MusicPlatform: (collections: [MusicCollection]?, failure: MusicProviderError?)] = [:]
+            for await (platform, collections, failure) in group { answers[platform] = (collections, failure) }
+            return answers
+        }
+        for platform in MusicPlatform.musicAccounts {
+            loading.remove(platform)
+            guard let answer = answers[platform] else { continue }
+            if let collections = answer.collections {
+                playlists[platform] = collections
+            } else if let failure = answer.failure {
+                if MusicAccountLibrary.isExpired(failure) { store.markExpired(platform) }
+                Diagnostics.shared.record(.warning, "music.accounts", "\(platform.rawValue) playlists failed: \(failure.detail)")
+            }
+        }
+    }
+
+    /// Whether the platform clearly refused the cookies rather than the network or deployment failing.
+    private static func isExpired(_ failure: MusicProviderError) -> Bool {
+        let detail = failure.detail
+        return detail.contains("user/playlist: 301") || detail.contains("user/playlist: 302") || detail.contains("user/playlist: 401")
+            || detail.contains("qq user/playlist: 1000") || detail.contains("qq user/playlist: 104401") || detail.contains("qq user/playlist: 104400")
+    }
+}
+
+public extension MusicPlatform {
+    /// The platforms a listener can sign in to for their own playlists.
+    static var musicAccounts: [MusicPlatform] { [.netease, .qq] }
 }

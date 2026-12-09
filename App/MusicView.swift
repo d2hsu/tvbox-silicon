@@ -354,7 +354,8 @@ private struct MusicHome: View {
         let browse = store.musicBrowse
         let resumable = store.music.track == nil ? library.resumePoint : nil
         let downloads = !MusicDownloadLibrary.shared.items.isEmpty
-        let empty = library.history.isEmpty && resumable == nil && !downloads && browse.sections.isEmpty && !browse.loading && store.playlists.playlists.isEmpty
+        let signedIn = MusicPlatform.musicAccounts.contains { MusicAccountStore.shared.account(for: $0) != nil }
+        let empty = library.history.isEmpty && resumable == nil && !downloads && browse.sections.isEmpty && !browse.loading && store.playlists.playlists.isEmpty && !signedIn
         #if os(tvOS)
         // Apple TV has no toolbar button for Music Settings (where music sources are added), so the page offers it
         // here once there is something to show; the empty page below has its own (#1024).
@@ -379,6 +380,7 @@ private struct MusicHome: View {
         let playlists = store.playlists.playlists.count
         if playlists > 0 { MusicPlaylistsLink(count: playlists).padding(.bottom, 20) }
         if downloads { MusicDownloadsLink().padding(.bottom, 20) }
+        MusicAccountShelves(openSettings: openSettings)
         if !browse.sections.isEmpty {
             MusicBrowseShelves(sections: browse.sections).padding(.bottom, 28)
         } else if browse.loading {

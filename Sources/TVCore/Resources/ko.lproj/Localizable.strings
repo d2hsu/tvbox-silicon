@@ -3572,3 +3572,26 @@
 "Made “%@”" = "‘%@’ 만듦";
 "Adding to the playlist…" = "플레이리스트에 추가하는 중…";
 "Added to the playlist" = "플레이리스트에 추가함";
+
+/* Music playlist import and accounts */
+"Fetching the playlist…" = "재생목록 가져오는 중…";
+"Import" = "가져오기";
+"Import Playlist" = "재생목록 가져오기";
+"Like an album or playlist on its page, or import one by its share link." = "앨범이나 재생목록 페이지에서 좋아요를 누르거나 공유 링크로 가져오세요.";
+"Liked albums and playlists sync through iCloud: one imported on the phone or the Mac waits here." = "좋아하는 앨범과 재생목록은 iCloud로 동기화됩니다. 휴대폰이나 Mac에서 가져온 항목이 여기에 표시됩니다.";
+"Only playlists can be imported for now, not songs or albums." = "현재는 노래나 앨범이 아니라 재생목록만 가져올 수 있습니다.";
+"Paste a NetEase Cloud Music or QQ Music playlist link" = "NetEase Cloud Music 또는 QQ Music 재생목록 링크 붙여넣기";
+"Playlist Link" = "재생목록 링크";
+"Playlist link or shared text" = "재생목록 링크 또는 공유 텍스트";
+"QQ Music sign-in didn't answer; try again." = "QQ Music 로그인이 응답하지 않습니다. 다시 시도하세요.";
+"Scanned as %@. Confirm the sign-in on your phone." = "%@ 계정으로 스캔했습니다. 휴대폰에서 로그인을 확인하세요.";
+"Scanned. Confirm the sign-in on your phone." = "스캔했습니다. 휴대폰에서 로그인을 확인하세요.";
+"Sign in to see the playlists you made and collected. Accounts stay on each device." = "로그인하면 직접 만들거나 수집한 재생목록을 볼 수 있습니다. 계정은 각 기기에만 저장됩니다.";
+"Sign-in didn't finish; scan the code again." = "로그인을 완료하지 못했습니다. 코드를 다시 스캔하세요.";
+"Sign-in expired" = "로그인 만료됨";
+"Sign-in expired. Sign in again." = "로그인이 만료되었습니다. 다시 로그인하세요.";
+"Signing in on this device? Take a screenshot and choose it in the app's scan screen." = "이 기기에서 로그인하시나요? 스크린샷을 찍은 뒤 앱의 스캔 화면에서 선택하세요.";
+"The music service couldn't be reached. Check the network and try again." = "음악 서비스에 연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.";
+"This is not a playlist link Yingxia knows. Share a playlist in NetEase Cloud Music or QQ Music and paste what it gives you." = "Yingxia가 인식할 수 있는 재생목록 링크가 아닙니다. NetEase Cloud Music 또는 QQ Music에서 재생목록을 공유하고 그 내용을 붙여 넣으세요.";
+"This playlist doesn't exist or isn't public." = "이 재생목록은 존재하지 않거나 공개되어 있지 않습니다.";
+"https://music.163.com/playlist?id=…" = "https://music.163.com/playlist?id=…";

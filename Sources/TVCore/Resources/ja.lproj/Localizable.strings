@@ -3572,3 +3572,26 @@
 "Made “%@”" = "「%@」を作成しました";
 "Adding to the playlist…" = "プレイリストに追加しています…";
 "Added to the playlist" = "プレイリストに追加しました";
+
+/* Music playlist import and accounts */
+"Fetching the playlist…" = "プレイリストを取得中…";
+"Import" = "インポート";
+"Import Playlist" = "プレイリストをインポート";
+"Like an album or playlist on its page, or import one by its share link." = "アルバムやプレイリストのページでお気に入りに追加するか、共有リンクからインポートしてください。";
+"Liked albums and playlists sync through iCloud: one imported on the phone or the Mac waits here." = "お気に入りのアルバムとプレイリストは iCloud で同期されます。iPhone や Mac でインポートしたものがここに表示されます。";
+"Only playlists can be imported for now, not songs or albums." = "現在インポートできるのはプレイリストのみです。曲やアルバムはインポートできません。";
+"Paste a NetEase Cloud Music or QQ Music playlist link" = "NetEase Cloud Music または QQ Music のプレイリストリンクを貼り付け";
+"Playlist Link" = "プレイリストリンク";
+"Playlist link or shared text" = "プレイリストリンクまたは共有テキスト";
+"QQ Music sign-in didn't answer; try again." = "QQ Music のログインから応答がありません。もう一度お試しください。";
+"Scanned as %@. Confirm the sign-in on your phone." = "%@ としてスキャンされました。スマホでログインを確認してください。";
+"Scanned. Confirm the sign-in on your phone." = "スキャンされました。スマホでログインを確認してください。";
+"Sign in to see the playlists you made and collected. Accounts stay on each device." = "サインインすると、作成・フォローしたプレイリストを表示できます。アカウントは各デバイスにのみ保存されます。";
+"Sign-in didn't finish; scan the code again." = "サインインを完了できませんでした。もう一度コードをスキャンしてください。";
+"Sign-in expired" = "サインインの期限切れ";
+"Sign-in expired. Sign in again." = "サインインの有効期限が切れました。再度サインインしてください。";
+"Signing in on this device? Take a screenshot and choose it in the app's scan screen." = "このデバイスでサインインしますか？スクリーンショットを撮り、アプリのスキャン画面で選択してください。";
+"The music service couldn't be reached. Check the network and try again." = "音楽サービスに接続できませんでした。ネットワークを確認してもう一度お試しください。";
+"This is not a playlist link Yingxia knows. Share a playlist in NetEase Cloud Music or QQ Music and paste what it gives you." = "これは映匣が認識できるプレイリストリンクではありません。NetEase Cloud Music または QQ Music でプレイリストを共有し、その内容を貼り付けてください。";
+"This playlist doesn't exist or isn't public." = "このプレイリストは存在しないか、公開されていません。";
+"https://music.163.com/playlist?id=…" = "https://music.163.com/playlist?id=…";

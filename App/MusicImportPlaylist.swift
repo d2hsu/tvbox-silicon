@@ -1,4 +1,5 @@
 import SwiftUI
+import TVCore
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -26,7 +27,7 @@ struct MusicPlaylistImportView: View {
             TextField(L10n.text("https://music.163.com/playlist?id=…"), text: $text)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
-            Button(L10n.text("Import")) { import() }
+            Button(L10n.text("Import")) { `import`() }
             Button(L10n.text("Cancel"), role: .cancel) {}
         }
         #else
@@ -86,10 +87,10 @@ struct MusicPlaylistImportView: View {
                 store.favorites.add(collection)
                 dismiss()
             } catch let failure as MusicImportError {
-                error = failure
+                self.error = failure
                 importing = false
             } catch {
-                error = .unreachable
+                self.error = .unreachable
                 importing = false
             }
         }

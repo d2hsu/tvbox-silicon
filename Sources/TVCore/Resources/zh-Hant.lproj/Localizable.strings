@@ -3572,3 +3572,26 @@
 "Made “%@”" = "建立了「%@」";
 "Adding to the playlist…" = "正在加入歌單…";
 "Added to the playlist" = "加入了歌單";
+
+/* Music playlist import and accounts */
+"Fetching the playlist…" = "正在取得歌單…";
+"Import" = "匯入";
+"Import Playlist" = "匯入歌單";
+"Like an album or playlist on its page, or import one by its share link." = "在專輯或歌單頁面收藏，或透過分享連結匯入。";
+"Liked albums and playlists sync through iCloud: one imported on the phone or the Mac waits here." = "喜歡的專輯和歌單會透過 iCloud 同步：在手機或 Mac 上匯入後就會出現在這裡。";
+"Only playlists can be imported for now, not songs or albums." = "目前只能匯入歌單，不能匯入歌曲或專輯。";
+"Paste a NetEase Cloud Music or QQ Music playlist link" = "貼上網易雲音樂或 QQ 音樂歌單連結";
+"Playlist Link" = "歌單連結";
+"Playlist link or shared text" = "歌單連結或分享文字";
+"QQ Music sign-in didn't answer; try again." = "QQ 音樂登入沒有回應，請重試。";
+"Scanned as %@. Confirm the sign-in on your phone." = "已掃碼（%@）。請在手機上確認登入。";
+"Scanned. Confirm the sign-in on your phone." = "已掃碼。請在手機上確認登入。";
+"Sign in to see the playlists you made and collected. Accounts stay on each device." = "登入後可查看你建立和收藏的歌單。帳戶僅保留在各自裝置上。";
+"Sign-in didn't finish; scan the code again." = "登入未完成，請重新掃碼。";
+"Sign-in expired" = "登入已過期";
+"Sign-in expired. Sign in again." = "登入已過期。請重新登入。";
+"Signing in on this device? Take a screenshot and choose it in the app's scan screen." = "要在這台裝置上登入？先截圖，再在 App 的掃一掃畫面選擇這張圖片。";
+"The music service couldn't be reached. Check the network and try again." = "無法連接音樂服務。請檢查網路後重試。";
+"This is not a playlist link Yingxia knows. Share a playlist in NetEase Cloud Music or QQ Music and paste what it gives you." = "這不是映匣認識的歌單連結。請在網易雲音樂或 QQ 音樂中分享歌單，並貼上分享內容。";
+"This playlist doesn't exist or isn't public." = "這個歌單不存在或未公開。";
+"https://music.163.com/playlist?id=…" = "https://music.163.com/playlist?id=…";

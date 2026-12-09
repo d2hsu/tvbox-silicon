@@ -570,6 +570,7 @@ struct MusicSettingsView: View {
                     skin = choices[((choices.firstIndex(of: MusicPlayerSkin.shown(skin)) ?? 0) + 1) % choices.count]
                 }
             }
+            MusicAccountsSection()
             if !Self.channels.isEmpty {
                 TVSettingsSection(title: L10n.text("Channels"), footer: Self.channelNotes.joined(separator: "\n\n")) {
                     ForEach(Self.channels) { channel in
@@ -596,6 +597,7 @@ struct MusicSettingsView: View {
                     Text(Self.qualityNote)
                 }
                 MusicPlayerStyleSection()
+                MusicAccountsSection()
                 if !Self.channels.isEmpty {
                     Section {
                         ForEach(Self.channels) { channel in

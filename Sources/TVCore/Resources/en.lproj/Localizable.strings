@@ -3572,3 +3572,26 @@
 "Made “%@”" = "Made “%@”";
 "Adding to the playlist…" = "Adding to the playlist…";
 "Added to the playlist" = "Added to the playlist";
+
+/* Music playlist import and accounts */
+"Fetching the playlist…" = "Fetching the playlist…";
+"Import" = "Import";
+"Import Playlist" = "Import Playlist";
+"Like an album or playlist on its page, or import one by its share link." = "Like an album or playlist on its page, or import one by its share link.";
+"Liked albums and playlists sync through iCloud: one imported on the phone or the Mac waits here." = "Liked albums and playlists sync through iCloud: one imported on the phone or the Mac waits here.";
+"Only playlists can be imported for now, not songs or albums." = "Only playlists can be imported for now, not songs or albums.";
+"Paste a NetEase Cloud Music or QQ Music playlist link" = "Paste a NetEase Cloud Music or QQ Music playlist link";
+"Playlist Link" = "Playlist Link";
+"Playlist link or shared text" = "Playlist link or shared text";
+"QQ Music sign-in didn't answer; try again." = "QQ Music sign-in didn't answer; try again.";
+"Scanned as %@. Confirm the sign-in on your phone." = "Scanned as %@. Confirm the sign-in on your phone.";
+"Scanned. Confirm the sign-in on your phone." = "Scanned. Confirm the sign-in on your phone.";
+"Sign in to see the playlists you made and collected. Accounts stay on each device." = "Sign in to see the playlists you made and collected. Accounts stay on each device.";
+"Sign-in didn't finish; scan the code again." = "Sign-in didn't finish; scan the code again.";
+"Sign-in expired" = "Sign-in expired";
+"Sign-in expired. Sign in again." = "Sign-in expired. Sign in again.";
+"Signing in on this device? Take a screenshot and choose it in the app's scan screen." = "Signing in on this device? Take a screenshot and choose it in the app's scan screen.";
+"The music service couldn't be reached. Check the network and try again." = "The music service couldn't be reached. Check the network and try again.";
+"This is not a playlist link Yingxia knows. Share a playlist in NetEase Cloud Music or QQ Music and paste what it gives you." = "This is not a playlist link Yingxia knows. Share a playlist in NetEase Cloud Music or QQ Music and paste what it gives you.";
+"This playlist doesn't exist or isn't public." = "This playlist doesn't exist or isn't public.";
+"https://music.163.com/playlist?id=…" = "https://music.163.com/playlist?id=…";

@@ -71,6 +71,8 @@ final class NeteaseAccountSession: @unchecked Sendable {
             "__csrf": cookies["__csrf"] ?? "",
         ]
         if let musicU = cookies["MUSIC_U"] { header["MUSIC_U"] = musicU }
+        if let musicA = cookies["MUSIC_A"] { header["MUSIC_A"] = musicA }
+        if let nmtid = cookies["NMTID"] { header["NMTID"] = nmtid }
         var body = payload
         body["header"] = header
         body["e_r"] = false
@@ -82,7 +84,9 @@ final class NeteaseAccountSession: @unchecked Sendable {
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("https://music.163.com", forHTTPHeaderField: "Referer")
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.setValue(header.map { "\($0.key)=\($0.value)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie")
+        var cookieValues = header
+        for (name, value) in cookies { cookieValues[name] = value }
+        request.setValue(cookieValues.map { "\($0.key)=\($0.value)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie")
         request.httpBody = Data("params=\(params)".utf8)
         let (data, response) = try await perform(request)
         harvest(response)

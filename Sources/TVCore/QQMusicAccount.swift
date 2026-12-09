@@ -28,7 +28,7 @@ private struct QQHandshakeCookie {
 /// the session cookies, the graph.qq.com OAuth dance exchanges them, musicu's QQLogin finishes.
 /// Mirrors the flow the official web player runs, as Coda (GPL-3.0) documents it.
 public final class QQMusicQRLogin: MusicQRLoginFlow, @unchecked Sendable {
-    private static let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+    static let ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 
     let perform: MusicAuthPerform
     private var qrsig = ""
@@ -115,38 +115,102 @@ public final class QQMusicQRLogin: MusicQRLoginFlow, @unchecked Sendable {
         }
     }
 
-    /// The confirmation dance: follow the check_sig chain harvesting cookies, trade them at the
-    /// graph OAuth endpoint, finish at musicu. What survives in `cookies` is the account.
+    /// The confirmation dance: check_sig plants graph.qq.com's OAuth cookies, authorize trades
+    /// them for a code, and musicu's QQLogin exchanges that code for the music session cookies.
     private func finish(redirect: String, nickname: String?) async throws -> MusicQRState {
-        var current = redirect
-        for _ in 0..<6 {
-            guard let url = URL(string: current), isQQHost(url) else { return .failed(L10n.text("Sign-in didn't finish; scan the code again.")) }
-            var request = URLRequest(url: url)
-            request.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
-            request.setValue("https://xui.ptlogin2.qq.com/", forHTTPHeaderField: "Referer")
-            request.setValue(cookieHeader(for: url), forHTTPHeaderField: "Cookie")
-            let (_, response) = try await perform(request)
-            collect(response)
-            guard response.statusCode < 400 else { return .failed(L10n.text("Sign-in didn't finish; scan the code again.")) }
-            guard (300...399).contains(response.statusCode),
-                  let location = response.value(forHTTPHeaderField: "Location"),
-                  let next = URL(string: location, relativeTo: url)?.absoluteURL else { break }
-            current = next.absoluteString
-        }
-        // The uin cookies are zero-padded with a leading "o", as in "o0001234567".
-        func numericUin(_ raw: String?) -> String? {
-            guard let digits = raw?.drop(while: { $0 == "o" || $0 == "O" }).drop(while: { $0 == "0" }), !digits.isEmpty else { return nil }
-            return String(digits)
-        }
-        guard let uin = numericUin(value(named: "uin")) ?? numericUin(value(named: "p_uin")) ?? numericUin(value(named: "pt2gguin")) else {
+        guard let redirectURL = URL(string: redirect),
+              let uin = queryValue(named: "uin", in: redirectURL),
+              let sigx = queryValue(named: "ptsigx", in: redirectURL) else {
             return .failed(L10n.text("Sign-in didn't finish; scan the code again."))
         }
-        // Flatten: later cookies of a name win, the y.qq.com p_skey over the graph one as the
-        // account's requests sign with it.
-        var flat: [String: String] = [:]
-        for cookie in cookies { flat[cookie.name] = cookie.value }
-        let account = MusicAccount(platform: .qq, userID: uin, nickname: nickname ?? "", cookies: flat)
+
+        var checkParts = URLComponents(string: "https://ssl.ptlogin2.graph.qq.com/check_sig")!
+        checkParts.queryItems = [
+            URLQueryItem(name: "uin", value: uin), URLQueryItem(name: "pttype", value: "1"),
+            URLQueryItem(name: "service", value: "ptqrlogin"), URLQueryItem(name: "nodirect", value: "0"),
+            URLQueryItem(name: "ptsigx", value: sigx),
+            URLQueryItem(name: "s_url", value: "https://graph.qq.com/oauth2.0/login_jump"),
+            URLQueryItem(name: "ptlang", value: "2052"), URLQueryItem(name: "ptredirect", value: "100"),
+            URLQueryItem(name: "aid", value: "716027609"), URLQueryItem(name: "daid", value: "383"),
+            URLQueryItem(name: "j_later", value: "0"), URLQueryItem(name: "low_login_hour", value: "0"),
+            URLQueryItem(name: "regmaster", value: "0"), URLQueryItem(name: "pt_login_type", value: "3"),
+            URLQueryItem(name: "pt_aid", value: "0"), URLQueryItem(name: "pt_aaid", value: "16"),
+            URLQueryItem(name: "pt_light", value: "0"), URLQueryItem(name: "pt_3rd_aid", value: "100497308"),
+        ]
+        guard let checkURL = checkParts.url else { return .failed(L10n.text("Sign-in didn't finish; scan the code again.")) }
+        var check = URLRequest(url: checkURL)
+        check.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
+        check.setValue("https://xui.ptlogin2.qq.com/", forHTTPHeaderField: "Referer")
+        let (_, checkResponse) = try await perform(check)
+        collect(checkResponse)
+        guard checkResponse.statusCode < 400, let pSKey = value(named: "p_skey") else {
+            return .failed(L10n.text("Sign-in didn't finish; scan the code again."))
+        }
+
+        let authorizeURL = URL(string: "https://graph.qq.com/oauth2.0/authorize")!
+        var authorize = URLRequest(url: authorizeURL)
+        authorize.httpMethod = "POST"
+        authorize.setValue(Self.ua, forHTTPHeaderField: "User-Agent")
+        authorize.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        authorize.setValue("https://graph.qq.com/oauth2.0/login_jump", forHTTPHeaderField: "Referer")
+        authorize.setValue(cookieHeader(for: authorizeURL), forHTTPHeaderField: "Cookie")
+        authorize.httpBody = formEncoded([
+            ("response_type", "code"), ("client_id", "100497308"),
+            ("redirect_uri", "https://y.qq.com/portal/wx_redirect.html?login_type=1&surl=https://y.qq.com/"),
+            ("scope", "get_user_info,get_app_friends"), ("state", "state"), ("switch", ""),
+            ("from_ptlogin", "1"), ("src", "1"), ("update_auth", "1"), ("openapi", "1010_1030"),
+            ("g_tk", String(QQHash.gtk(pSKey))),
+            ("auth_time", String(Int(Date().timeIntervalSince1970 * 1000))), ("ui", UUID().uuidString),
+        ])
+        let (_, authorizeResponse) = try await perform(authorize)
+        collect(authorizeResponse)
+        guard let locationText = authorizeResponse.value(forHTTPHeaderField: "Location"),
+              let location = URL(string: locationText, relativeTo: authorizeURL)?.absoluteURL,
+              let code = queryValue(named: "code", in: location) else {
+            return .failed(L10n.text("Sign-in didn't finish; scan the code again."))
+        }
+
+        let payload: [String: Any] = [
+            "comm": ["ct": 24, "cv": 0, "platform": "yqq", "tmeLoginType": 2],
+            "req_0": [
+                "module": "QQConnectLogin.LoginServer", "method": "QQLogin",
+                "param": ["code": code],
+            ],
+        ]
+        let loginJSON = try await QQMusicCatalog.musicuJSON(payload, cookie: "", perform: perform)
+        guard let item = loginJSON["req_0"]?.object ?? loginJSON["req"]?.object,
+              item["code"]?.int == 0,
+              let data = item["data"]?.object,
+              let musicID = data["musicid"]?.string ?? data["str_musicid"]?.string,
+              let musicKey = data["musickey"]?.string ?? data["qm_keyst"]?.string else {
+            return .failed(L10n.text("Sign-in didn't finish; scan the code again."))
+        }
+
+        var extra: [String: String] = [:]
+        if let encryptedUIN = data["encryptUin"]?.string ?? data["encrypt_uin"]?.string, !encryptedUIN.isEmpty {
+            extra["encryptUin"] = encryptedUIN
+        }
+        let account = MusicAccount(platform: .qq, userID: musicID, nickname: nickname ?? "", cookies: [
+            "uin": musicID,
+            "qqmusic_uin": musicID,
+            "qqmusic_key": musicKey,
+            "qm_keyst": musicKey,
+            "tmeLoginType": "2",
+        ], extra: extra)
         return .success(account)
+    }
+
+    private func queryValue(named name: String, in url: URL) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == name })?.value
+    }
+
+    private func formEncoded(_ fields: [(String, String)]) -> Data {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+?")
+        return Data(fields.map { key, value in
+            let encoded = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+            return "\(key)=\(encoded)"
+        }.joined(separator: "&").utf8)
     }
 
     /// ptuiCB('code','0','url','0','message','nickname'): the fields between the quotes.
@@ -162,24 +226,20 @@ public final class QQMusicQRLogin: MusicQRLoginFlow, @unchecked Sendable {
         return (code, url, nickname)
     }
 
-    private func isQQHost(_ url: URL) -> Bool {
-        guard let host = url.host?.lowercased() else { return false }
-        return host == "qq.com" || host.hasSuffix(".qq.com")
-    }
-
     private func value(named name: String) -> String? { cookies.last(where: { $0.name == name })?.value }
 
     private func cookieHeader(for url: URL) -> String {
         guard let host = url.host?.lowercased() else { return "" }
-        return cookies.filter { host == $0.domain || host.hasSuffix("." + $0.domain) || $0.domain.hasSuffix(host) || host.hasSuffix($0.domain) }
+        return cookies.filter { host == $0.domain || host.hasSuffix("." + $0.domain) }
             .map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
     }
 
     private func collect(_ response: HTTPURLResponse) {
         guard let fields = response.allHeaderFields as? [String: String], let url = response.url else { return }
         for cookie in HTTPCookie.cookies(withResponseHeaderFields: fields, for: url) {
-            cookies.removeAll { $0.name == cookie.name && $0.domain == cookie.domain }
-            cookies.append(QQHandshakeCookie(name: cookie.name, value: cookie.value, domain: cookie.domain))
+            let domain = cookie.domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            cookies.removeAll { $0.name == cookie.name && $0.domain == domain }
+            cookies.append(QQHandshakeCookie(name: cookie.name, value: cookie.value, domain: domain))
         }
     }
 }
@@ -187,7 +247,7 @@ public final class QQMusicQRLogin: MusicQRLoginFlow, @unchecked Sendable {
 extension QQMusicCatalog {
     /// The gtk every signed QQ request carries, from the account's session key.
     static func gtk(_ account: MusicAccount) -> Int {
-        QQHash.gtk(account.cookies["p_skey"] ?? account.cookies["skey"] ?? "")
+        QQHash.gtk(account.cookies["qqmusic_key"] ?? account.cookies["qm_keyst"] ?? account.cookies["p_skey"] ?? account.cookies["skey"] ?? "")
     }
 
     /// The account's playlists: the musicu GetUserPlaylist answers created (order 1) and
@@ -207,15 +267,20 @@ extension QQMusicCatalog {
         let cookie = account.cookieHeader
         for order in [1, 2] {
             let payload: [String: Any] = [
-                "comm": ["ct": 24, "cv": 0, "uin": Int(account.userID) ?? 0, "g_tk": gtk(account), "platform": "yqq"],
+                "comm": [
+                    "ct": 24, "cv": 0, "uin": Int(account.userID) ?? 0, "g_tk": gtk(account),
+                    "g_tk_new_20200303": gtk(account), "authst": account.cookies["qqmusic_key"] ?? account.cookies["qm_keyst"] ?? "",
+                    "platform": "yqq",
+                ],
                 "req_1": [
                     "module": "music.musichallSong.PlayListDataServer", "method": "GetUserPlaylist",
                     "param": ["uin": Int(account.userID) ?? 0, "sin": 0, "size": 200, "order": order],
                 ],
             ]
-            if let json = try? await musicuJSON(payload, cookie: cookie, perform: perform) {
-                for item in qqPlaylistArray(json) { append(item, owned: order != 2) }
-            }
+            let json = try await musicuJSON(payload, cookie: cookie, perform: perform)
+            let code = json[path: "req_1", "code"]?.int ?? json["code"]?.int ?? -1
+            guard code == 0 else { throw MusicProviderError.invalidResponse("qq user/playlist: \(code)") }
+            for item in qqPlaylistArray(json) { append(item, owned: order != 2) }
         }
 
         // Legacy fallbacks: some accounts only answer these.
@@ -228,24 +293,25 @@ extension QQMusicCatalog {
             }
         }
 
-        let liked = MusicCollection(kind: .playlist, platform: .qq, collectionID: "-201",
+        let liked = MusicCollection(kind: .playlist, platform: .qq, collectionID: likedSongsID,
                                     title: L10n.text("Liked Songs"), subtitle: account.nickname,
                                     artwork: URL(string: "https://y.gtimg.cn/mediastyle/global/img/cover_like.png"))
-        if !seen.contains("-201") { result.insert(liked, at: 0) }
+        if !seen.contains(likedSongsID) { result.insert(liked, at: 0) }
         return result
     }
 
-    /// POST a musicu call with the account's cookie; nil when the transport or the server fails.
-    static func musicuJSON(_ payload: [String: Any], cookie: String, perform: MusicAuthPerform) async throws -> JSONValue? {
+    /// POST a musicu call with the account's cookie.
+    static func musicuJSON(_ payload: [String: Any], cookie: String, perform: MusicAuthPerform) async throws -> JSONValue {
         var request = URLRequest(url: URL(string: "https://u.y.qq.com/cgi-bin/musicu.fcg")!)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("https://y.qq.com/", forHTTPHeaderField: "Referer")
+        request.setValue(QQMusicQRLogin.ua, forHTTPHeaderField: "User-Agent")
         if !cookie.isEmpty { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await perform(request)
-        guard (200..<300).contains(response.statusCode) else { return nil }
-        return try? JSONDecoder().decode(JSONValue.self, from: data)
+        guard (200..<300).contains(response.statusCode) else { throw MusicProviderError.invalidResponse("musicu status \(response.statusCode)") }
+        return try JSONDecoder().decode(JSONValue.self, from: data)
     }
 
     static func getJSON(_ urlString: String, cookie: String, perform: MusicAuthPerform) async throws -> JSONValue? {
@@ -267,7 +333,7 @@ extension QQMusicCatalog {
         let tid = item["tid"]?.int ?? 0
         // The liked-songs directory answers with dirid 201 and no real playlist ID: the pseudo one.
         if dirid == 201 || (dissid == 0 && tid == 0 && ["我喜欢", "我的喜欢", "喜欢的音乐"].contains(name)) {
-            return MusicCollection(kind: .playlist, platform: .qq, collectionID: "-201", title: name,
+            return MusicCollection(kind: .playlist, platform: .qq, collectionID: likedSongsID, title: name,
                                    artwork: URL(string: "https://y.gtimg.cn/mediastyle/global/img/cover_like.png"),
                                    trackCount: item["songNum"]?.int ?? item["song_cnt"]?.int ?? item["songnum"]?.int ?? item["total_song_num"]?.int)
         }
