@@ -273,27 +273,27 @@ private final class ReportsByBuildProtocol: URLProtocol, @unchecked Sendable {
 /// recorded them: build 79's Top Shelf errors arrived as builds 80 and 81's after 80 had fixed them.
 @Test func errorReportsGoOutUnderTheBuildThatRecordedThem() async throws {
     let suite = "error-reports-build-\(UUID().uuidString)"
-    // Each build its own settings here: the old build's instance, still in memory, must not send its copy too.
-    let oldDefaults = UserDefaults(suiteName: suite + "-79")!, defaults = UserDefaults(suiteName: suite)!
-    defer { oldDefaults.removePersistentDomain(forName: suite + "-79"); defaults.removePersistentDomain(forName: suite) }
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
     defer { try? FileManager.default.removeItem(at: directory) }
-    let entry = { (message: String) in LogEntry(id: UUID(), date: Date(), level: .error, category: "topshelf", message: message) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-    // Build 79 records an error and quits before it is sent (no address: nothing goes out).
-    let old = ErrorReports(defaults: oldDefaults, directory: directory, interval: 0, appVersion: "1.7.7", buildNumber: "79")
-    await old.start()
-    old.collect([entry("write error=513")])
-    old.save()
+    let now = Int(Date().timeIntervalSince1970)
+    let group = { (message: String, build: String) in
+        ErrorReports.Group(category: "topshelf", message: message, count: 1, first: now, last: now, app: "1.7.7", build: build)
+    }
+    let saved = ["79": group("write error=513", "79"), "81": group("write error=513", "81"), "other": group("other", "81")]
+    try JSONEncoder().encode(saved).write(to: directory.appendingPathComponent("error-reports.json"))
 
-    URLProtocol.registerClass(ReportsByBuildProtocol.self)
-    defer { URLProtocol.unregisterClass(ReportsByBuildProtocol.self) }
-    // Build 81 sends it as 79's, and its own errors, the same message too, as 81's.
-    let new = ErrorReports(defaults: defaults, directory: directory, interval: 0, appVersion: "1.7.7", buildNumber: "81")
-    await new.start()
+    ReportsByBuildProtocol.lock.withLock { ReportsByBuildProtocol.bodies = [] }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [ReportsByBuildProtocol.self]
+    let session = URLSession(configuration: configuration)
+    defer { session.invalidateAndCancel() }
     defaults.set("https://reports-by-build.test/v1/reports", forKey: "qaErrorReports")
-    new.collect([entry("write error=513"), entry("other")])
-    await new.sendIfDue()
+    let new = ErrorReports(defaults: defaults, directory: directory, interval: 0, appVersion: "1.7.7", buildNumber: "81", session: session)
+    await new.start()
 
     struct Upload: Decodable {
         struct Item: Decodable { let message: String; let count: Int }

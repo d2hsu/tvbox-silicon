@@ -44,6 +44,7 @@ public final class ErrorReports: @unchecked Sendable {
     static let contextSuite = "tvbox.error-reports.context"
     private let file: URL
     private let interval: TimeInterval
+    private let session: URLSession
     /// This build's version and number, which the groups it records carry.
     private let appVersion: String
     private let buildNumber: String
@@ -68,7 +69,7 @@ public final class ErrorReports: @unchecked Sendable {
 
     init(defaults: UserDefaults = .standard, contextStore: UserDefaults? = nil, directory: URL = Diagnostics.shared.directory,
          interval: TimeInterval = 6 * 3600, appVersion: String = ErrorReports.bundleValue("CFBundleShortVersionString"),
-         buildNumber: String = ErrorReports.bundleValue("CFBundleVersion")) {
+         buildNumber: String = ErrorReports.bundleValue("CFBundleVersion"), session: URLSession = .shared) {
         self.defaults = defaults
         self.appVersion = appVersion
         self.buildNumber = buildNumber
@@ -76,6 +77,7 @@ public final class ErrorReports: @unchecked Sendable {
         self.contextStore = store
         self.file = directory.appendingPathComponent("error-reports.json")
         self.interval = interval
+        self.session = session
         self.previousLaunch = defaults.string(forKey: Self.onScreenKey)
         // Earlier builds kept it with the app's settings: read once, then gone from there.
         let legacy = store === defaults ? nil : defaults.data(forKey: Self.contextKey)
@@ -307,7 +309,7 @@ public final class ErrorReports: @unchecked Sendable {
                                                                  build: part[0].1.build ?? buildNumber, platform: Self.platform,
                                                                  os: Self.osVersion, model: Self.model, lang: L10n.resolvedLanguage(),
                                                                  items: part.map(\.1)))
-            let status = (try? await URLSession.shared.data(for: request)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
+            let status = (try? await session.data(for: request)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode } ?? 0
             // Accepted, or rejected for good (malformed, too large): either way these are done.
             guard (200..<300).contains(status) || status == 400 || status == 413 else {
                 lock.withLock { retryAfter = Date().addingTimeInterval(1800) }
