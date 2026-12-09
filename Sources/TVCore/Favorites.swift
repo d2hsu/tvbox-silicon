@@ -320,6 +320,14 @@ struct FavoriteDocument: Codable {
         if let data = try? JSONEncoder().encode(musicCollections) { defaults.set(data, forKey: Self.collectionsKey) }
     }
 
+    /// Likes an album or playlist the listener imported, to the top. Unlike `toggle`, one already
+    /// liked stays — importing is never a removal.
+    public func add(_ collection: MusicCollection) {
+        guard !contains(collection) else { return }
+        musicCollections.insert(collection, at: 0)
+        if let data = try? JSONEncoder().encode(musicCollections) { defaults.set(data, forKey: Self.collectionsKey) }
+    }
+
     private func persist() {
         pruneWidened()
         do {

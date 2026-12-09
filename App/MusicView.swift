@@ -730,6 +730,7 @@ private struct MusicLikedCollectionsLink: View {
 /// Albums and playlists liked from their pages, newest first (#720). Unlike one from its menu, or on its page.
 struct MusicLikedCollectionsView: View {
     @Environment(Store.self) private var store
+    @State private var importing = false
 
     static var title: String { L10n.text("Liked Albums & Playlists") }
 
@@ -743,9 +744,29 @@ struct MusicLikedCollectionsView: View {
                 #if os(macOS)
                 Text(Self.title).font(.largeTitle.weight(.bold)).padding(.bottom, 20)
                 #endif
+                Button { importing = true } label: {
+                    HStack(spacing: MusicLayout.gap) {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.system(size: MusicLayout.art * 0.42, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: MusicLayout.art, height: MusicLayout.art)
+                            .background(Brand.accent.gradient, in: RoundedRectangle(cornerRadius: MusicLayout.art * 0.3, style: .continuous))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L10n.text("Import Playlist")).font(.headline).lineLimit(1).foregroundStyle(.primary)
+                            Text(L10n.text("Paste a NetEase Cloud Music or QQ Music playlist link")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .glassRow()
+                .tvFocusSection()
+                .accessibilityIdentifier("music.collections.import")
                 if collections.isEmpty {
                     EmptyResults(symbol: "heart", title: L10n.text("No Liked Albums or Playlists"),
-                                 message: L10n.text("Like an album or playlist on its page, and it waits here."))
+                                 message: L10n.text("Like an album or playlist on its page, or import one by its share link."))
                 }
                 ForEach(collections) { MusicCollectionRow(collection: $0) }
             }
@@ -756,6 +777,11 @@ struct MusicLikedCollectionsView: View {
         .screenTitle(Self.title)
         #if os(macOS)
         .toolbar(removing: .title)
+        #endif
+        #if os(tvOS)
+        .fullScreenCover(isPresented: $importing) { MusicPlaylistImportView() }
+        #else
+        .sheet(isPresented: $importing) { MusicPlaylistImportView() }
         #endif
         .musicPlayerInset()
         #if os(tvOS)

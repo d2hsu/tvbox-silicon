@@ -32,7 +32,10 @@ extension NeteaseMusicCatalog: MusicCollectionSource {
     }
 
     func neteaseJSON(_ url: URL) async throws -> JSONValue {
-        let request = MusicHTTP.request(url, timeout: Self.timeout, headers: ["Referer": "https://music.163.com/"])
+        // A signed-in account's cookies open its private playlists; anonymous callers send none.
+        var headers = ["Referer": "https://music.163.com/"]
+        if let cookie = await MusicAccountStore.shared.account(for: .netease)?.cookieHeader { headers["Cookie"] = cookie }
+        let request = MusicHTTP.request(url, timeout: Self.timeout, headers: headers)
         let json = try await MusicHTTP.json(transport, request, timeout: Self.timeout)
         if let code = json["code"]?.int, code != 200 { throw MusicProviderError.invalidResponse("NetEase code \(code)") }
         return json
@@ -63,5 +66,12 @@ extension NeteaseMusicCatalog: MusicCollectionSource {
         return MusicCollection(kind: .playlist, platform: .netease, collectionID: id, title: name,
                                subtitle: list[path: "creator", "nickname"]?.string, artwork: cover.flatMap(URL.init(string:)),
                                trackCount: list["trackCount"]?.int)
+    }
+
+    /// The metadata of a `/api/playlist/detail` answer: the same playlist shape, nested. Anything
+    /// missing — a private or deleted list, a refusal — parses as nothing.
+    static func playlistDetail(_ json: JSONValue) -> MusicCollection? {
+        guard json["code"]?.int == 200, let detail = json["playlist"] else { return nil }
+        return playlist(detail)
     }
 }

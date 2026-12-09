@@ -31,11 +31,15 @@ extension QQMusicCatalog: MusicCollectionSource {
         }
     }
 
-    /// One anonymous call to QQ's music gateway; a code other than 0 is a failure.
+    /// One call to QQ's music gateway; a code other than 0 is a failure. A signed-in account
+    /// calls with its uin and cookies, which its private playlists require.
     func call(module: String, method: String, param: [String: Any]) async throws -> JSONValue {
-        let body: [String: Any] = ["comm": ["ct": 11, "cv": "1003006", "uin": "0"], "req": ["module": module, "method": method, "param": param]]
+        let account = await MusicAccountStore.shared.account(for: .qq)
+        let body: [String: Any] = ["comm": ["ct": 11, "cv": "1003006", "uin": account?.userID ?? "0"], "req": ["module": module, "method": method, "param": param]]
+        var headers = ["Referer": "https://y.qq.com/", "Content-Type": "application/json"]
+        if let cookie = account?.cookieHeader { headers["Cookie"] = cookie }
         var request = MusicHTTP.request(URL(string: "https://u.y.qq.com/cgi-bin/musicu.fcg")!, timeout: Self.timeout,
-                                        headers: ["Referer": "https://y.qq.com/", "Content-Type": "application/json"])
+                                        headers: headers)
         request.httpMethod = "POST"
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let json = try await MusicHTTP.json(transport, request, timeout: Self.timeout)
@@ -76,5 +80,18 @@ extension QQMusicCatalog: MusicCollectionSource {
 
     static func parsePlaylist(_ json: JSONValue) -> [MusicTrack] {
         (json[path: "req", "data", "songlist"]?.array ?? []).compactMap(track)
+    }
+
+    /// The playlist a `uniform_get_Dissinfo` answer describes, for importing one by its link. nil when
+    /// the ID names nothing: QQ answers code 0 with an empty shell for some deleted or private lists.
+    static func playlistDetail(_ json: JSONValue) -> MusicCollection? {
+        guard let info = json[path: "req", "data", "dirinfo"],
+              let name = info["dissname"]?.string.map(MusicText.plain), !name.isEmpty else { return nil }
+        let id = info["dissid"]?.string ?? info["disstid"]?.string ?? info["id"]?.string
+        guard let id, !id.isEmpty, id != "0" else { return nil }
+        return MusicCollection(kind: .playlist, platform: .qq, collectionID: id, title: name,
+                               subtitle: info["nickname"]?.string.map(MusicText.plain),
+                               artwork: (info["logo"]?.string ?? info["picurl"]?.string).flatMap(URL.init(string:)),
+                               trackCount: info["songnum"]?.int ?? info["song_count"]?.int)
     }
 }
